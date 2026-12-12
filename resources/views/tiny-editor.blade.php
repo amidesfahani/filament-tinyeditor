@@ -92,8 +92,8 @@
                     skin: '{{ $skinsUI() }}',
                     content_css: '{{ $skinsContent() }}',
                     @else
-                    skin: ((localStorage.getItem('theme') ?? 'system') == 'dark' || (localStorage.getItem('theme') === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) ? 'oxide-dark' : 'oxide',
-                    content_css: ((localStorage.getItem('theme') ?? 'system') == 'dark' || (localStorage.getItem('theme') === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) ? 'dark' : 'default', @endif
+                    skin: document.documentElement.classList.contains('dark') ? 'oxide-dark' : 'oxide',
+                    content_css: document.documentElement.classList.contains('dark') ? 'dark' : 'default', @endif
                     toolbar_sticky: {{ $getToolbarSticky() ? 'true' : 'false' }},
                     toolbar_sticky_offset: {{ $getToolbarStickyOffset() }},
                     toolbar_mode: '{{ $getToolbarMode() }}',
