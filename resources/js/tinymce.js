@@ -490,10 +490,22 @@ export default function tinyeditor({
 										// Dispatch form processing finished event
 										dispatchFormEvent(this.editor(), 'form-processing-finished');
 										this.isUploadingFile = false;
-										success(tempUrl);
 
 										const editor = this.editor();
 
+										// Pasted / dropped images are already in the editor with the blob URI: tag them now,
+										// TinyMCE only swaps their src after success() and fires no SetContent for it.
+										const blobImgs = editor.getBody().querySelectorAll('img');
+										const pending = Array.from(blobImgs).filter((img) => img.getAttribute('src') === blobInfo.blobUri());
+										pending.forEach((img) => img.setAttribute('data-id', fileKey));
+
+										success(tempUrl);
+
+										if (pending.length > 0) {
+											return;
+										}
+
+										// Image dialog upload: the <img> is inserted after success(), tag it on insert.
 										editor.once('SetContent', ({ content, format, paster, selection }) => {
 											const imgs = editor.getBody().querySelectorAll('img:not([data-id])');
 											if (imgs.length > 0) {
