@@ -47,6 +47,7 @@
     >
         <x-filament::input.wrapper
             x-cloak
+            :disabled="$isDisabled"
             :valid="!$errors->has($statePath)"
             :attributes="\Filament\Support\prepare_inherited_attributes($extraAttributeBag)"
         >
@@ -128,8 +129,8 @@
             >
                 @if ($isDisabled)
                     <div class="fi-fo-rich-editor">
-                        <div x-html="state" @style(['max-height: ' . $getPreviewMaxHeight() . 'px' => $getPreviewMaxHeight() > 0, 'min-height: ' . $getPreviewMinHeight() . 'px' => $getPreviewMinHeight() > 0])
-                            class="fi-fo-rich-editor-content fi-prose block w-full max-w-none overflow-y-auto rounded-lg border border-gray-300 bg-white p-3 opacity-70 shadow-sm transition duration-75 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
+                        <div x-html="state" @style(['max-height: ' . $getPreviewMaxHeight() . 'px' => $getPreviewMaxHeight() > 0, 'min-height: ' . $getPreviewMinHeight() . 'px' => $getPreviewMinHeight() > 0, 'overflow-y: auto'])
+                            class="fi-fo-rich-editor-content fi-prose">
                         </div>
                     </div>
                 @else
