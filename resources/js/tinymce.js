@@ -141,6 +141,11 @@ export default function tinyeditor({
 		init() {
 			this.delete();
 
+			// A disabled field renders a read-only preview (x-html="state") and no editor target.
+			if (this.disabled) {
+				return;
+			}
+
 			if (!this.inline || this.isModalOpen) {
 				this.$nextTick(() => {
 					this.tryInitializeEditor(normalizeContent(this.state));
@@ -271,6 +276,11 @@ export default function tinyeditor({
 		tryInitializeEditor(content) {
 			// Retry initialization until the target node is available
 			if (!document.querySelector(this.selector)) {
+				// Component was removed from the page (e.g. repeater item deleted): stop retrying.
+				if (!this.$el.isConnected) {
+					return;
+				}
+
 				console.warn(`TinyMCE target node ${this.selector} not found. Retrying...`);
 				setTimeout(() => this.tryInitializeEditor(content), 100);
 				return;
