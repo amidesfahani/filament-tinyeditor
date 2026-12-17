@@ -29,6 +29,22 @@ const generateUUID = () => {
 	);
 };
 
+// Filament closes a modal on Escape with a window listener. TinyMCE dialogs and menus live outside the modal, at the end
+// of <body>: once TinyMCE has handled Escape there, stop it at document so it closes only the dialog or menu (#131).
+document.addEventListener('keydown', (event) => {
+	if (event.key === 'Escape' && event.target instanceof Element && event.target.closest('.tox-tinymce-aux, .tox-dialog-wrap')) {
+		event.stopPropagation();
+	}
+});
+
+const absoluteUrl = (url) => {
+	try {
+		return new URL(url, document.baseURI).href;
+	} catch (e) {
+		return url;
+	}
+};
+
 const normalizeContent = (content) => {
 	if (content == null) {
 		return "";
@@ -137,6 +153,8 @@ export default function tinyeditor({
 		removeImagesEventCallback,
 		isUploadingFile: false,
 		isModalOpen: false,
+		// Temporary preview URL of each upload -> its Livewire file key; the server saves <img data-id="key">.
+		uploadedImageKeys: {},
 
 		init() {
 			this.delete();
@@ -267,6 +285,17 @@ export default function tinyeditor({
 		},
 		editor() {
 			return tinymce.get(editors[this.statePath]);
+		},
+		// Give every <img> that shows an upload's temporary URL that upload's key, however it got there
+		// (image dialog insert, an existing image replaced through the dialog, quickimage, ...).
+		tagUploadedImages(editor) {
+			if (Object.keys(this.uploadedImageKeys).length === 0) return;
+			editor.getBody()?.querySelectorAll('img').forEach((img) => {
+				const fileKey = this.uploadedImageKeys[absoluteUrl(img.getAttribute('data-mce-src') || img.getAttribute('src'))];
+				if (fileKey && img.getAttribute('data-id') !== fileKey) {
+					img.setAttribute('data-id', fileKey);
+				}
+			});
 		},
 		isInsideRepeater() {
 			return this.$el.closest('[wire\\:sortable]') !== null || 
@@ -399,13 +428,19 @@ export default function tinyeditor({
 					}
 
 					editor.on("blur", function (e) {
+						_this.tagUploadedImages(editor);
 						_this.updatedAt = Date.now();
 						_this.state = editor.getContent();
 					});
 
 					editor.on("change", function (e) {
+						_this.tagUploadedImages(editor);
 						_this.updatedAt = Date.now();
 						_this.state = editor.getContent();
+					});
+
+					editor.on("SetContent NodeChange", function () {
+						_this.tagUploadedImages(editor);
 					});
 
 					editor.on("init", function (e) {
@@ -415,17 +450,29 @@ export default function tinyeditor({
 						}
 					});
 
-					editor.on("OpenWindow", function (e) {
-						let target = e.target.container.closest(".fi-modal");
-						if (target) {
-							target.setAttribute("x-trap.noscroll", "false");
-						}
+					// Filament modals trap focus (x-trap="isTrapActive"), but TinyMCE renders its dialogs at the end of
+					// <body>, outside the modal, so the trap took focus away from their inputs (#131). Pause the trap
+					// while TinyMCE windows are open; focus-trap keeps focus on the editor when it resumes.
+					let openWindows = 0;
+					const filamentModal = () => {
+						const modal = editor.getContainer()?.closest(".fi-modal");
+						const data = modal && window.Alpine ? window.Alpine.$data(modal) : null;
+						return data && "isTrapActive" in data ? data : null;
+					};
+
+					editor.on("OpenWindow", function () {
+						const modal = filamentModal();
+						if (!modal) return;
+						openWindows++;
+						modal.isTrapActive = false;
 					});
 
-					editor.on("CloseWindow", function (e) {
-						let target = e.target.container.closest(".fi-modal");
-						if (target) {
-							target.setAttribute("x-trap.noscroll", "isOpen");
+					editor.on("CloseWindow", function () {
+						const modal = filamentModal();
+						if (!modal || openWindows === 0) return;
+						openWindows--;
+						if (openWindows === 0 && modal.isOpen) {
+							modal.isTrapActive = true;
 						}
 					});
 
@@ -509,21 +556,11 @@ export default function tinyeditor({
 										const pending = Array.from(blobImgs).filter((img) => img.getAttribute('src') === blobInfo.blobUri());
 										pending.forEach((img) => img.setAttribute('data-id', fileKey));
 
+										// Image dialog uploads are inserted (or replace an image's src) after success():
+										// tagUploadedImages() tags them by this URL.
+										this.uploadedImageKeys[absoluteUrl(tempUrl)] = fileKey;
+
 										success(tempUrl);
-
-										if (pending.length > 0) {
-											return;
-										}
-
-										// Image dialog upload: the <img> is inserted after success(), tag it on insert.
-										editor.once('SetContent', ({ content, format, paster, selection }) => {
-											const imgs = editor.getBody().querySelectorAll('img:not([data-id])');
-											if (imgs.length > 0) {
-												// Tag the last inserted <img>
-												const img = imgs[imgs.length - 1];
-												img.setAttribute('data-id', fileKey);
-											}
-										});
 									})
 									.catch((error) => {
 										console.error('Upload error:', error);
