@@ -51,6 +51,28 @@ TinyEditor::make('content')
     ->required();
 ```
 
+### Custom TinyMCE options
+
+Any [TinyMCE option](https://www.tiny.cloud/docs/tinymce/latest/) can be set per field. Field values override the same keys in the profile's `custom_configs`. Options that take a JavaScript function, such as `file_picker_callback` or the AI Assistant's `ai_request`, go in as `RawJs`:
+
+```php
+use Filament\Support\RawJs;
+
+TinyEditor::make('content')
+	->setCustomConfigs([
+		'block_formats' => 'Paragraph=p; Heading 2=h2; Heading 3=h3',
+		'file_picker_callback' => RawJs::make(<<<'JS'
+			(callback, value, meta) => {
+				// open your own media picker here, then:
+				callback('https://example.com/image.png', { alt: 'My image' });
+			}
+		JS),
+	])
+	->setExternalPlugins([
+		'myplugin' => asset('js/tinymce/myplugin/plugin.min.js'),
+	]);
+```
+
 ## Config
 
 The plugin will work without publishing the config, but should you need to change any of the default settings you can publish the config file with the following Artisan command:
