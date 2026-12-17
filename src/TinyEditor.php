@@ -684,19 +684,6 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
         return $this->getFileAttachmentProvider()?->getFileAttachmentUrl($file);
     }
 
-    public function deleteUploadedImage(array $payload): void
-    {
-        $fileKey = $payload['fileKey'] ?? null;
-        if (!$fileKey) {
-            return;
-        }
-
-        $attachment = $this->getUploadedFileAttachment($fileKey);
-        if ($attachment instanceof TemporaryUploadedFile) {
-            $attachment->delete();
-        }
-    }
-
     public function fileAttachmentsDisk(?string $name): static
     {
         $this->fileAttachmentsDiskName = $name;

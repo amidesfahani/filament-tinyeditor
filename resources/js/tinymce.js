@@ -490,10 +490,6 @@ export default function tinyeditor({
 					}
 				},
 
-				removeImagesEventCallback: (imageSrc) => {
-					this.$wire.callSchemaComponentMethod(key, 'deleteUploadedImage', { src: imageSrc });
-				},
-
 				images_upload_handler: (blobInfo, progress) =>
 					new Promise((success, failure) => {
 						if (!blobInfo.blob()) {
