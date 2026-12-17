@@ -5,7 +5,6 @@ namespace AmidEsfahani\FilamentTinyEditor;
 use Closure;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Concerns;
-use Illuminate\Database\Eloquent\Model;
 use Filament\Forms\Components\Contracts;
 use Filament\Support\Concerns\HasExtraAlpineAttributes;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -84,8 +83,9 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
         $this->skinsContent = config('filament-tinyeditor.skins.content', 'default');
         $this->contentStyle = config('filament-tinyeditor.extra.content_style', '');
 
-        $this->beforeStateDehydrated(function (TinyEditor $component, ?string $rawState, ?Model $record) {
-            $fileAttachmentProvider = $this->getFileAttachmentProvider();
+        // Static: Builder and Repeater items are clones, and $this would stay the field the closure was made on (#113).
+        $this->beforeStateDehydrated(static function (TinyEditor $component, ?string $rawState) {
+            $fileAttachmentProvider = $component->getFileAttachmentProvider();
 
             $fileAttachmentIds = [];
             $updated = false;
@@ -107,7 +107,7 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
                 }
 
                 // A pending Livewire upload of this field, wherever Livewire keeps temporary files.
-                $attachment = $this->getUploadedFileAttachment($fileKey);
+                $attachment = $component->getUploadedFileAttachment($fileKey);
 
                 if ($attachment) {
                     $nodeAttrsId = $component->saveUploadedFileAttachment($attachment);

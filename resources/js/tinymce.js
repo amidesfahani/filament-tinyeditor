@@ -448,6 +448,15 @@ export default function tinyeditor({
 						if (content != null) {
 							editor.setContent(normalizeContent(content));
 						}
+
+						// Moving the editor in the DOM (reordering or deleting Builder / Repeater items) reloads its
+						// iframe empty and leaves TinyMCE on a dead document (#29): rebuild it from the state.
+						editor.iframeElement?.addEventListener('load', () => {
+							if (editor.removed || editors[_this.statePath] !== editor.id) return;
+							editor.remove();
+							delete editors[_this.statePath];
+							_this.initEditor(normalizeContent(_this.state));
+						}, { once: true });
 					});
 
 					// Filament modals trap focus (x-trap="isTrapActive"), but TinyMCE renders its dialogs at the end of
