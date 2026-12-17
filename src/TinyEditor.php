@@ -128,15 +128,15 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
 
                         $updated = true;
 
-                        $fileAttachmentIds[] = $fileKey;
+                        $fileAttachmentIds[] = $nodeAttrsId;
 
                         continue;
                     }
+                }
 
-                    if (filled($component->getFileAttachmentUrl($fileKey))) {
-                        $fileAttachmentIds[] = $fileKey;
-                        continue;
-                    }
+                // Keep attachments that are already stored, or the provider's clean-up deletes them.
+                if ($fileAttachmentProvider && filled($component->getFileAttachmentUrl($fileKey))) {
+                    $fileAttachmentIds[] = $fileKey;
                 }
             }
 
@@ -800,6 +800,16 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
     public function getFileAttachmentProvider(): ?FileAttachmentProvider
     {
         return $this->fileAttachmentProvider;
+    }
+
+    public function defaultSaveUploadedFileAttachment(TemporaryUploadedFile $file): mixed
+    {
+        return $this->getFileAttachmentProvider()?->saveUploadedFileAttachment($file);
+    }
+
+    public function getDefaultFileAttachmentUrl(mixed $file): ?string
+    {
+        return $this->getFileAttachmentProvider()?->getFileAttachmentUrl($file);
     }
 
     public function deleteUploadedImage(array $payload): void
