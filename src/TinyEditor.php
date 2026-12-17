@@ -6,7 +6,6 @@ use Closure;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Concerns;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
 use Filament\Forms\Components\Contracts;
 use Filament\Support\Concerns\HasExtraAlpineAttributes;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -87,10 +86,7 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
 
         $this->beforeStateDehydrated(function (TinyEditor $component, ?string $rawState, ?Model $record) {
             $fileAttachmentProvider = $this->getFileAttachmentProvider();
-            
-            $tempDiskName = config('livewire.temporary_file_upload.disk', config('filament-tinyeditor.temporary_file_upload_disk', 'local'));
-            $tempDisk = Storage::disk($tempDiskName);
-            
+
             $fileAttachmentIds = [];
             $updated = false;
 
@@ -104,34 +100,28 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
             $images = $doc->getElementsByTagName('img');
 
             foreach ($images as $image) {
-                $src = $image->getAttribute('src');
                 $fileKey = $image->getAttribute('data-id'); // Use data-id for fileKey
-                $filename = urldecode(basename(parse_url($src, PHP_URL_PATH)));
 
-                if (!$src || !$fileKey || !$filename) {
+                if (!$image->getAttribute('src') || !$fileKey) {
                     continue;
                 }
 
-                $tempPath = 'livewire-tmp/' . $filename;
+                // A pending Livewire upload of this field, wherever Livewire keeps temporary files.
+                $attachment = $this->getUploadedFileAttachment($fileKey);
 
-                // Check if the src is a temporary URL
-                if ($tempDisk->exists($tempPath)) {
-                    $attachment = $this->getUploadedFileAttachment($fileKey);
+                if ($attachment) {
+                    $nodeAttrsId = $component->saveUploadedFileAttachment($attachment);
+                    $nodeAttrsSrc = $component->getFileAttachmentUrl($nodeAttrsId);
 
-                    if ($attachment) {
-                        $nodeAttrsId = $component->saveUploadedFileAttachment($attachment);
-                        $nodeAttrsSrc = $component->getFileAttachmentUrl($nodeAttrsId);
+                    $image->setAttribute('src', $nodeAttrsSrc);
+                    $image->setAttribute('data-mce-src', $nodeAttrsSrc);
+                    $image->setAttribute('data-id', $nodeAttrsId);
 
-                        $image->setAttribute('src', $nodeAttrsSrc);
-                        $image->setAttribute('data-mce-src', $nodeAttrsSrc);
-                        $image->setAttribute('data-id', $nodeAttrsId);
+                    $updated = true;
 
-                        $updated = true;
+                    $fileAttachmentIds[] = $nodeAttrsId;
 
-                        $fileAttachmentIds[] = $nodeAttrsId;
-
-                        continue;
-                    }
+                    continue;
                 }
 
                 // Keep attachments that are already stored, or the provider's clean-up deletes them.
