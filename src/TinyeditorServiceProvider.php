@@ -47,7 +47,8 @@ class TinyeditorServiceProvider extends PackageServiceProvider
             $locale = str_replace('tinymce-lang-', '', $locale);
             $languages[] = Js::make(
                 'tinymce-lang-' . $locale,
-                array_key_exists($locale, $optional_languages) ? $optional_languages[$locale] : $language
+                // Underscore keys (pt_BR) are the names used before the list matched the langs8 files.
+                $optional_languages[$locale] ?? $optional_languages[str_replace('-', '_', $locale)] ?? $language
             )->loadedOnRequest();
         }
 
