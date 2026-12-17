@@ -60,7 +60,7 @@ class TinyeditorServiceProvider extends PackageServiceProvider
         }
 
         if ($provider == 'vendor') {
-            $mainJs = secure_asset('vendor/tinymce/tinymce.min.js');
+            $mainJs = asset('vendor/tinymce/tinymce.min.js');
         }
 
         FilamentAsset::register([
