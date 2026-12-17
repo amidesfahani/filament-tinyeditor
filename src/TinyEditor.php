@@ -187,16 +187,24 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
 
     public function getCustomConfigs(): string
     {
-        $defaultConfigs = config("filament-tinyeditor.profiles.{$this->profile}.custom_configs", []);
-        $customConfigs = $this->evaluate($this->customConfigs) ?? [];
-        $customConfigs = is_array($customConfigs) ? $customConfigs : [];
-        $mergedConfigs = array_replace_recursive($customConfigs, $defaultConfigs);
+        $profileConfigs = config("filament-tinyeditor.profiles.{$this->profile}.custom_configs", []);
+        $fieldConfigs = $this->evaluate($this->customConfigs);
 
-        if (empty($mergedConfigs)) {
-            return '{}';
-        }
+        // A key set on the field replaces the profile's value for that key.
+        return $this->toJsObject(array_replace(
+            is_array($profileConfigs) ? $profileConfigs : [],
+            is_array($fieldConfigs) ? $fieldConfigs : [],
+        ));
+    }
 
-        return str_replace('"', "'", json_encode($mergedConfigs, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    /**
+     * JSON for an object literal in the view's x-data. Blade's {{ }} escapes it for the attribute, so values may hold any quotes.
+     *
+     * @param  array<mixed>  $values
+     */
+    protected function toJsObject(array $values): string
+    {
+        return $values === [] ? '{}' : json_encode($values, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
     public function getPlugins(): string
@@ -527,11 +535,9 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
 
     public function getExternalPlugins(): string
     {
-        if (config('filament-tinyeditor.profiles.' . $this->profile . '.external_plugins')) {
-            return str_replace('"', "'", json_encode(config('filament-tinyeditor.profiles.' . $this->profile . '.external_plugins')));
-        }
+        $profilePlugins = config("filament-tinyeditor.profiles.{$this->profile}.external_plugins", []);
 
-        return '{}';
+        return $this->toJsObject(array_replace(is_array($profilePlugins) ? $profilePlugins : [], $this->externalPlugins));
     }
 
     public function setExternalPlugins(array $plugins): static
