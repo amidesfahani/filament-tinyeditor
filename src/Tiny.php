@@ -19,11 +19,17 @@ class Tiny
 		return config('filament-tinyeditor.version.language.package', 'langs8');
 	}
 
+	/**
+	 * Language files in tinymce-i18n's langs8 folder; each file registers its own name as the TinyMCE language code.
+	 * The first entry of a language is its default when the locale has no matching region (pt => pt-BR, zh => zh-CN).
+	 */
 	public static array $languages = [
 		'ar',
+		'ar-SA',
 		'az',
-		'bg_BG',
-		'bn_BD',
+		'be',
+		'bg-BG',
+		'bn-BD',
 		'ca',
 		'cs',
 		'cy',
@@ -33,49 +39,91 @@ class Tiny
 		'el',
 		'eo',
 		'es',
+		'es-MX',
 		'et',
-		'es_MX',
 		'eu',
 		'fa',
 		'fi',
-		'fr_FR',
+		'fr-FR',
 		'ga',
 		'gl',
-		'he_IL',
+		'he-IL',
 		'hr',
-		'hu_HU',
+		'hu-HU',
 		'hy',
 		'id',
-		'is_IS',
+		'is-IS',
 		'it',
 		'ja',
+		'ka-GE',
 		'kab',
 		'kk',
-		'ko_KR',
+		'ko-KR',
 		'ku',
+		'ky',
 		'lt',
 		'lv',
-		'nb_NO',
+		'nb-NO',
+		'ne',
 		'nl',
-		'nl_BE',
+		'nl-BE',
 		'oc',
 		'pl',
-		'pt_BR',
+		'pt-BR',
+		'pt-PT',
 		'ro',
 		'ru',
 		'sk',
-		'sl_SI',
+		'sl-SI',
 		'sq',
 		'sr',
-		'sv_SE',
+		'sv-SE',
 		'ta',
 		'tg',
-		'th_TH',
+		'th-TH',
 		'tr',
 		'ug',
 		'uk',
+		'uz',
 		'vi',
+		'zh-CN',
+		'zh-HK',
+		'zh-MO',
+		'zh-SG',
+		'zh-TW',
 	];
+
+	/**
+	 * Map an app locale (pt_PT, pt-PT, zh_CN, zh-Hant-TW, fr, ...) to a TinyMCE language code from $languages, or 'en'.
+	 */
+	public static function resolveLanguage(?string $locale): string
+	{
+		$parts = preg_split('/[-_]/', (string) $locale);
+		$language = strtolower(array_shift($parts));
+		$region = '';
+
+		foreach ($parts as $part) {
+			$region = match (strtolower($part)) {
+				'hans' => 'CN',
+				'hant' => 'TW',
+				default => strlen($part) === 2 ? strtoupper($part) : $region,
+			};
+		}
+
+		foreach (["{$language}-{$region}", $language] as $code) {
+			if (in_array($code, static::$languages, true)) {
+				return $code;
+			}
+		}
+
+		foreach (static::$languages as $code) {
+			if (str_starts_with($code, "{$language}-")) {
+				return $code;
+			}
+		}
+
+		return 'en';
+	}
 
 	public static function getLanguageURL($lang): string
 	{
