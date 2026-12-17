@@ -8,6 +8,7 @@ A [TinyMCE](https://www.tiny.cloud/) integration for [Filament](https://filament
 
 | Package Version | Filament | Laravel | PHP |
 |-----------------|----------|---------|-----|
+| 5.x | 5.x | 12.x | 8.2+ |
 | 4.x | 4.x | 11.x | 8.2+ |
 | 3.x | 3.x | 10.x+ | 8.1+ |
 
@@ -16,7 +17,11 @@ A [TinyMCE](https://www.tiny.cloud/) integration for [Filament](https://filament
 Install the package via composer
 
 ```bash
-composer require amidesfahani/filament-tinyeditor
+# Filament 5.x
+composer require amidesfahani/filament-tinyeditor:^5.0
+
+# Filament 4.x
+composer require amidesfahani/filament-tinyeditor:^4.0
 ```
 
 Publish assets
@@ -44,6 +49,28 @@ TinyEditor::make('content')
 	->resize('both')
 	->columnSpan('full')
     ->required();
+```
+
+### Custom TinyMCE options
+
+Any [TinyMCE option](https://www.tiny.cloud/docs/tinymce/latest/) can be set per field. Field values override the same keys in the profile's `custom_configs`. Options that take a JavaScript function, such as `file_picker_callback` or the AI Assistant's `ai_request`, go in as `RawJs`:
+
+```php
+use Filament\Support\RawJs;
+
+TinyEditor::make('content')
+	->setCustomConfigs([
+		'block_formats' => 'Paragraph=p; Heading 2=h2; Heading 3=h3',
+		'file_picker_callback' => RawJs::make(<<<'JS'
+			(callback, value, meta) => {
+				// open your own media picker here, then:
+				callback('https://example.com/image.png', { alt: 'My image' });
+			}
+		JS),
+	])
+	->setExternalPlugins([
+		'myplugin' => asset('js/tinymce/myplugin/plugin.min.js'),
+	]);
 ```
 
 ## Config

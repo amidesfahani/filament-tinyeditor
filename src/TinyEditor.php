@@ -7,6 +7,7 @@ use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Concerns;
 use Filament\Forms\Components\Contracts;
 use Filament\Support\Concerns\HasExtraAlpineAttributes;
+use Filament\Support\RawJs;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use AmidEsfahani\FilamentTinyEditor\FileAttachmentProviders\Contracts\FileAttachmentProvider;
 
@@ -204,7 +205,16 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
      */
     protected function toJsObject(array $values): string
     {
-        return $values === [] ? '{}' : json_encode($values, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
+        $entries = [];
+
+        foreach ($values as $name => $value) {
+            // RawJs values (callbacks such as file_picker_callback or ai_request) are written as code, not as a string.
+            // shortcut: only top-level values are checked, move to a recursive encoder if nested callbacks are needed.
+            $entries[] = json_encode((string) $name, $flags) . ':' . ($value instanceof RawJs ? (string) $value : json_encode($value, $flags));
+        }
+
+        return '{' . implode(',', $entries) . '}';
     }
 
     public function getPlugins(): string
