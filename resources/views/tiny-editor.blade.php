@@ -110,12 +110,13 @@
                     locale: '{{ app()->getLocale() }}',
                     placeholder: @js($getPlaceholder()),
                     image_list: {!! $getImageList() !!},
-                    @if ($getImagesUploadUrl !== false) images_upload_url: @js($getImagesUploadUrl()), @endif
+                    @if (filled($getImagesUploadUrl())) images_upload_url: @js($getImagesUploadUrl()), @endif
                     image_advtab: @js($imageAdvtab()),
                     image_description: @js($getImageDescription()),
-                    image_class_list: @js($getImageClassList()),
+                    image_class_list: {!! $getImageClassList() !!},
                     license_key: '{{ $getLicenseKey() }}',
                     custom_configs: {{ $getCustomConfigs() }},
+                    media_picker: @js($getMediaPickerConfig()),
                     uploadingMessage: '{{ $getUploadingMessage() ?: 'Uploading image...' }}',
                     key: '{{ $getKey() }}',
                     setup: (editor) => {

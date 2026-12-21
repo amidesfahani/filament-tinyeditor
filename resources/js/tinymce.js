@@ -101,6 +101,7 @@ export default function tinyeditor({
 	license_key = "gpl",
 	placeholder = null,
 	removeImagesEventCallback = null,
+	media_picker = null,
 	uploadingMessage = "Uploading image...",
 	key,
 }) {
@@ -151,6 +152,7 @@ export default function tinyeditor({
 		locale,
 		placeholder,
 		removeImagesEventCallback,
+		media_picker,
 		isUploadingFile: false,
 		isModalOpen: false,
 		// Temporary preview URL of each upload -> its Livewire file key; the server saves <img data-id="key">.
@@ -317,6 +319,34 @@ export default function tinyeditor({
 
 			this.initEditor(content);
 		},
+		// Open the media picker (see MediaPicker); done(ids) runs with the ids picked for this call only.
+		pickMedia(filetype, multiple, done) {
+			const target = `tinyeditor:${this.statePath}:${generateUUID()}`;
+			// A picker's focus trap leaves focus on <body> when it closes: give it back to a TinyMCE dialog that opened it,
+			// on the field next to its browse button (Escape does not close the dialog from the button itself).
+			const active = document.activeElement?.closest('.tox-dialog') ? document.activeElement : null;
+			const opener = active?.parentElement?.querySelector('input') ?? active;
+			const accept = { image: ['image/*'], media: ['video/*', 'audio/*'] }[filetype];
+
+			// One pending pick per editor: a picker closed without choosing never answers.
+			if (this._mediaPicked) window.removeEventListener(media_picker.picked, this._mediaPicked);
+			this._mediaPicked = (event) => {
+				if (event.detail?.target !== target) return;
+				window.removeEventListener(media_picker.picked, this._mediaPicked);
+				this._mediaPicked = null;
+				if (event.detail.ids?.length) Promise.resolve(done(event.detail.ids)).finally(() => opener?.isConnected && opener.focus());
+			};
+			window.addEventListener(media_picker.picked, this._mediaPicked);
+
+			window.dispatchEvent(new CustomEvent(media_picker.open, {
+				detail: {
+					target,
+					multiple,
+					selected: [],
+					constraints: { ...media_picker.constraints, ...(accept ? { accept } : {}) },
+				},
+			}));
+		},
 		getFileAttachmentUrl: (fileKey) =>
 			this.$wire.callSchemaComponentMethod(
 				key,
@@ -411,6 +441,13 @@ export default function tinyeditor({
 				images_upload_base_path: images_upload_base_path,
 				license_key: license_key,
 
+				...(media_picker ? {
+					file_picker_types: 'image media file',
+					file_picker_callback: (callback, value, meta) => this.pickMedia(meta.filetype, false, (ids) =>
+						this.$wire.callSchemaComponentMethod(key, 'getMediaPickerLink', { id: ids[0] })
+							.then((link) => link && callback(link.url, link))),
+				} : {}),
+
 				...custom_configs,
 
 				setup: function (editor) {
@@ -485,12 +522,23 @@ export default function tinyeditor({
 						}
 					});
 
+					if (media_picker) {
+						editor.ui.registry.addButton('mediapicker', {
+							icon: 'gallery',
+							tooltip: 'Media library',
+							onAction: () => _this.pickMedia(null, true, (ids) =>
+								_this.$wire.callSchemaComponentMethod(key, 'getMediaPickerHtml', { ids })
+									.then((html) => { if (html) editor.insertContent(html); editor.focus(); })),
+						});
+					}
+
 					if (typeof setup === "function") {
 						setup(editor);
 					}
 				},
 
-				images_upload_handler: (blobInfo, progress) =>
+				// A custom_configs handler wins; with images_upload_url (and no handler) TinyMCE posts there itself.
+				images_upload_handler: custom_configs.images_upload_handler ?? (images_upload_url ? null : (blobInfo, progress) =>
 					new Promise((success, failure) => {
 						if (!blobInfo.blob()) {
 							failure("No file provided");
@@ -585,7 +633,7 @@ export default function tinyeditor({
 								progress(event.detail.progress * 100); // Convert to percentage
 							}
 						);
-					}),
+					})),
 
 				init_instance_callback: function (editor) {
 					var MutationObserver = window.MutationObserver || window.WebKitMutationObserver || window.MozMutationObserver;
@@ -629,9 +677,9 @@ export default function tinyeditor({
 								if (currentNode.nodeType === 1) {
 									var imgs = currentNode.getElementsByTagName('img');
 									Array.from(imgs).forEach(function (img) {
-										if (addedImages.indexOf(img.src) >= 0) return;
+										if (removedImages.indexOf(img.getAttribute("src")) >= 0) return;
 
-										addedImages.push(img.getAttribute("src"));
+										removedImages.push(img.getAttribute("src"));
 									});
 								}
 							});
@@ -653,6 +701,8 @@ export default function tinyeditor({
 
 				automatic_uploads: true,
 			};
+
+			if (!tinyConfig.images_upload_handler) delete tinyConfig.images_upload_handler;
 
 			tinymce.init(tinyConfig);
 		},
