@@ -322,6 +322,10 @@ export default function tinyeditor({
 		// Open the media picker (see MediaPicker); done(ids) runs with the ids picked for this call only.
 		pickMedia(filetype, multiple, done) {
 			const target = `tinyeditor:${this.statePath}:${generateUUID()}`;
+			// A picker's focus trap leaves focus on <body> when it closes: give it back to a TinyMCE dialog that opened it,
+			// on the field next to its browse button (Escape does not close the dialog from the button itself).
+			const active = document.activeElement?.closest('.tox-dialog') ? document.activeElement : null;
+			const opener = active?.parentElement?.querySelector('input') ?? active;
 			const accept = { image: ['image/*'], media: ['video/*', 'audio/*'] }[filetype];
 
 			// One pending pick per editor: a picker closed without choosing never answers.
@@ -330,7 +334,7 @@ export default function tinyeditor({
 				if (event.detail?.target !== target) return;
 				window.removeEventListener(media_picker.picked, this._mediaPicked);
 				this._mediaPicked = null;
-				if (event.detail.ids?.length) done(event.detail.ids);
+				if (event.detail.ids?.length) Promise.resolve(done(event.detail.ids)).finally(() => opener?.isConnected && opener.focus());
 			};
 			window.addEventListener(media_picker.picked, this._mediaPicked);
 
@@ -524,7 +528,7 @@ export default function tinyeditor({
 							tooltip: 'Media library',
 							onAction: () => _this.pickMedia(null, true, (ids) =>
 								_this.$wire.callSchemaComponentMethod(key, 'getMediaPickerHtml', { ids })
-									.then((html) => html && editor.insertContent(html))),
+									.then((html) => { if (html) editor.insertContent(html); editor.focus(); })),
 						});
 					}
 
