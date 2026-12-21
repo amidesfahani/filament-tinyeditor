@@ -6,10 +6,13 @@ use Closure;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Concerns;
 use Filament\Forms\Components\Contracts;
+use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Concerns\HasExtraAlpineAttributes;
 use Filament\Support\RawJs;
+use Livewire\Attributes\Renderless;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use AmidEsfahani\FilamentTinyEditor\FileAttachmentProviders\Contracts\FileAttachmentProvider;
+use AmidEsfahani\FilamentTinyEditor\MediaPickers\Contracts\MediaPicker;
 
 class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
 {
@@ -22,9 +25,9 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
 
     protected string $view = 'filament-tinyeditor::tiny-editor';
     protected string | Closure | null $uploadingFileMessage = null;
-    public $isModalOpen = false;
 
     protected ?FileAttachmentProvider $fileAttachmentProvider = null;
+    protected MediaPicker | Closure | null $mediaPicker = null;
 
     protected string $profile = 'default';
     protected bool $isSimple = false;
@@ -83,6 +86,9 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
         $this->skinsUI = config('filament-tinyeditor.skins.ui', 'oxide');
         $this->skinsContent = config('filament-tinyeditor.skins.content', 'default');
         $this->contentStyle = config('filament-tinyeditor.extra.content_style', '');
+
+        // The profile's upload_directory, unless the field sets fileAttachmentsDirectory() itself.
+        $this->fileAttachmentsDirectory(static fn (TinyEditor $component): ?string => config("filament-tinyeditor.profiles.{$component->getProfile()}.upload_directory"));
 
         // Static: Builder and Repeater items are clones, and $this would stay the field the closure was made on (#113).
         $this->beforeStateDehydrated(static function (TinyEditor $component, ?string $rawState) {
@@ -154,18 +160,6 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
         return parent::getId();
     }
 
-    public function openModal()
-    {
-        $this->isModalOpen = true;
-        $this->dispatch('open-tinyeditor-modal');
-    }
-
-    public function closeModal()
-    {
-        $this->isModalOpen = false;
-        $this->dispatch('close-tinyeditor-modal');
-    }
-
     public function getToolbar(): string
     {
         $toolbar = 'undo redo removeformat | styles | bold italic | rtl ltr | alignjustify alignright aligncenter alignleft | numlist bullist outdent indent accordion | forecolor backcolor | blockquote table toc hr | image link anchor media codesample emoticons | visualblocks print preview wordcount fullscreen help';
@@ -175,6 +169,10 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
 
         if (config('filament-tinyeditor.profiles.' . $this->profile . '.toolbar')) {
             $toolbar = config('filament-tinyeditor.profiles.' . $this->profile . '.toolbar');
+        }
+
+        if ($this->getMediaPicker() && ! str_contains($toolbar, 'mediapicker')) {
+            $toolbar .= ' | mediapicker';
         }
 
         return $toolbar;
@@ -290,6 +288,11 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
     {
         $this->profile = $profile;
         return $this;
+    }
+
+    public function getProfile(): string
+    {
+        return $this->profile;
     }
 
     public function darkMode(): string|bool
@@ -590,9 +593,10 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
         return $this;
     }
 
-    public function getImageClassList(): ?string
+    /** A JS expression for the view, like getImageList(). */
+    public function getImageClassList(): string
     {
-        return $this->imageClassList;
+        return $this->imageClassList ?: 'null';
     }
 
     public function imageAdvtab(): bool
@@ -692,6 +696,63 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
     public function getDefaultFileAttachmentUrl(mixed $file): ?string
     {
         return $this->getFileAttachmentProvider()?->getFileAttachmentUrl($file);
+    }
+
+    public function mediaPicker(MediaPicker | Closure | null $picker): static
+    {
+        $this->mediaPicker = $picker;
+        return $this;
+    }
+
+    /** The picker, or null when none is set or it is not available to this user. */
+    public function getMediaPicker(): ?MediaPicker
+    {
+        $picker = $this->evaluate($this->mediaPicker);
+
+        return $picker instanceof MediaPicker && $picker->isAvailable() ? $picker : null;
+    }
+
+    /**
+     * @return array{open: string, picked: string, constraints: array<string, mixed>}|null
+     */
+    public function getMediaPickerConfig(): ?array
+    {
+        $picker = $this->getMediaPicker();
+
+        if (! $picker) {
+            return null;
+        }
+
+        return [
+            'open' => $picker->getOpenEvent(),
+            'picked' => $picker->getPickedEvent(),
+            'constraints' => $picker->getConstraints(),
+        ];
+    }
+
+    /**
+     * @param  array<mixed>  $ids  from the browser: the picker skips what the user may not see
+     */
+    #[Exposed]
+    #[Renderless]
+    public function getMediaPickerHtml(array $ids = []): string
+    {
+        $picker = $this->isDisabled() ? null : $this->getMediaPicker();
+        $ids = array_values(array_filter($ids, static fn (mixed $id): bool => is_int($id) || (is_string($id) && $id !== '')));
+
+        return $picker && $ids !== [] ? $picker->toHtml($ids) : '';
+    }
+
+    /**
+     * @return array{url: string, alt?: string, title?: string, text?: string}|null
+     */
+    #[Exposed]
+    #[Renderless]
+    public function getMediaPickerLink(int | string | null $id = null): ?array
+    {
+        $picker = $this->isDisabled() ? null : $this->getMediaPicker();
+
+        return $picker && filled($id) ? $picker->toLink($id) : null;
     }
 
     public function fileAttachmentsDisk(?string $name): static

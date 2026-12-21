@@ -54,7 +54,7 @@ class TinyeditorServiceProvider extends PackageServiceProvider
 
         $provider = config('filament-tinyeditor.provider', 'cloud');
 
-        $mainJs = 'https://cdn.jsdelivr.net/npm/tinymce@'.$tinyVersion.'/tinymce.js';
+        $mainJs = 'https://cdn.jsdelivr.net/npm/tinymce@'.$tinyVersion.'/tinymce.min.js';
 
         if ($tiny_licence_key != 'no-api-key') {
             $mainJs = 'https://cdn.tiny.cloud/1/'.$tiny_licence_key.'/tinymce/'.$tinyVersion.'/tinymce.min.js';
