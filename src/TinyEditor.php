@@ -9,6 +9,7 @@ use Filament\Forms\Components\Contracts;
 use Filament\Support\Components\Attributes\Exposed;
 use Filament\Support\Concerns\HasExtraAlpineAttributes;
 use Filament\Support\RawJs;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Renderless;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use AmidEsfahani\FilamentTinyEditor\FileAttachmentProviders\Contracts\FileAttachmentProvider;
@@ -28,6 +29,7 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
 
     protected ?FileAttachmentProvider $fileAttachmentProvider = null;
     protected MediaPicker | Closure | null $mediaPicker = null;
+    protected bool | Closure $sanitizeHtml = false;
 
     protected string $profile = 'default';
     protected bool $isSimple = false;
@@ -753,6 +755,34 @@ class TinyEditor extends Field implements Contracts\CanBeLengthConstrained
         $picker = $this->isDisabled() ? null : $this->getMediaPicker();
 
         return $picker && filled($id) ? $picker->toLink($id) : null;
+    }
+
+    /**
+     * Clean the HTML before it is saved, with Filament's sanitizer (`Str::sanitizeHtml()`, the one its RichEditor
+     * uses): scripts, event handlers and iframes go, `class`, `style` and `data-id` stay. What the editor shows is
+     * not changed.
+     */
+    public function sanitizeHtml(bool | Closure $condition = true): static
+    {
+        $this->sanitizeHtml = $condition;
+        return $this;
+    }
+
+    public function shouldSanitizeHtml(): bool
+    {
+        return (bool) $this->evaluate($this->sanitizeHtml);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getStateToDehydrate(mixed $state): array
+    {
+        if (is_string($state) && $state !== '' && $this->shouldSanitizeHtml()) {
+            $state = Str::sanitizeHtml($state);
+        }
+
+        return parent::getStateToDehydrate($state);
     }
 
     public function fileAttachmentsDisk(?string $name): static

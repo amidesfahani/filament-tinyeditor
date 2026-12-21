@@ -75,6 +75,28 @@ TinyEditor::make('content')
 
 Uploaded images go through Livewire to `fileAttachmentsDisk()` / `fileAttachmentsDirectory()` (or the profile's `upload_directory`). With `imagesUploadUrl('/your/route')` TinyMCE posts uploads to that URL itself instead; a `images_upload_handler` in `setCustomConfigs()` replaces both.
 
+### Sanitizing the saved HTML
+
+`sanitizeHtml()` cleans the HTML before it is saved with Filament's sanitizer (`Str::sanitizeHtml()`, the one Filament's RichEditor uses). Scripts, event handlers and iframes are removed; `class`, `style` and the images' `data-id` are kept. It is off by default, and the editor's content on screen is not changed.
+
+```php
+TinyEditor::make('content')->sanitizeHtml();
+```
+
+Filament's sanitizer also drops `iframe` (so `custom_iframe` and media embeds) and limits input to 500,000 characters. To change its rules, rebind `Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig` in your app.
+
+### Bundled plugins
+
+Add them to a profile's `plugins` and `toolbar` (the `full` profile has them):
+
+| Plugin | Toolbar items | What it does |
+|---|---|---|
+| `newline` | `newline`, `newlinebefore` | Inserts an empty paragraph after (Alt+Enter) or before (Alt+Shift+Enter) the current block, so you can get out of a table, video or accordion at the start or end of the text. |
+| `mediaratio` | `mediaratio` | Gives a selected video or iframe a responsive aspect ratio (16:9, 4:3, 1:1, 21:9, 9:16, or none) with inline CSS (`aspect-ratio`), so no site CSS is needed. It also shows on the media's context toolbar. |
+| `custom_iframe` | `custom_iframe` | Inserts an iframe from an http(s) URL, with a title, ratio and fullscreen option. YouTube and Vimeo page links are turned into embed URLs. |
+
+TinyMCE sandboxes iframes from hosts outside `sandbox_iframes_exclusions` (YouTube, Vimeo and a few others by default). Add other hosts, such as a maps provider, with `setCustomConfigs(['sandbox_iframes_exclusions' => [...]])`.
+
 ### Media picker
 
 A media library can plug into the editor: `mediaPicker()` adds a `mediapicker` toolbar button (added to the toolbar automatically unless the profile places it) and a browse button to the image, media and link dialogs.
