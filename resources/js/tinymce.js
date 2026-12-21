@@ -1,3 +1,5 @@
+import { registerPlugins } from './plugins/index.js';
+
 const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
 
 const dispatchFormEvent = (editor, name, detail = {}) => {
@@ -704,6 +706,7 @@ export default function tinyeditor({
 
 			if (!tinyConfig.images_upload_handler) delete tinyConfig.images_upload_handler;
 
+			registerPlugins(tinymce);
 			tinymce.init(tinyConfig);
 		},
 		updateEditorContent(content) {
