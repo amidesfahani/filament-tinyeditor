@@ -10,6 +10,12 @@ return [
         ],
         'licence_key' => env('TINY_LICENSE_KEY', 'no-api-key'),
     ],
+
+    /**
+     * TinyMCE's license_key option: 'gpl', or your commercial license key for self-hosted TinyMCE.
+     * (Not the Tiny Cloud API key above.)
+     */
+    'license_key' => env('TINYMCE_LICENSE_KEY', 'gpl'),
     'provider' => 'cloud', // cloud|vendor
     // 'direction' => 'rtl',
 
@@ -68,7 +74,7 @@ return [
         'toolbar' => [
             // 'fontsize' => '10px 12px 13px 14px 16px 18px 20px',
             // 'fontfamily' => 'Tahoma=tahoma,arial,helvetica,sans-serif;',
-            // 'content_style' => 'body { font-family: "Tahoma", sans-serif; }',
-        ]
+        ],
+        // 'content_style' => 'body { font-family: "Tahoma", sans-serif; }',
     ]
 ];

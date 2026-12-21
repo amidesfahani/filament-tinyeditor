@@ -73,6 +73,19 @@ TinyEditor::make('content')
 	]);
 ```
 
+Uploaded images go through Livewire to `fileAttachmentsDisk()` / `fileAttachmentsDirectory()` (or the profile's `upload_directory`). With `imagesUploadUrl('/your/route')` TinyMCE posts uploads to that URL itself instead; a `images_upload_handler` in `setCustomConfigs()` replaces both.
+
+### Media picker
+
+A media library can plug into the editor: `mediaPicker()` adds a `mediapicker` toolbar button (added to the toolbar automatically unless the profile places it) and a browse button to the image, media and link dialogs.
+
+```php
+TinyEditor::make('content')
+	->mediaPicker(new MyMediaPicker()); // or a Closure returning one
+```
+
+A picker implements `AmidEsfahani\FilamentTinyEditor\MediaPickers\Contracts\MediaPicker`. The editor dispatches the window event `getOpenEvent()` with `{target, multiple, selected, constraints}` and waits for `getPickedEvent()` with `{target, ids}`. It then asks the server for `toHtml($ids)` (toolbar button) or `toLink($id)` (dialogs). The ids come from the browser, so both methods must skip files the user may not see. [filament-media-library](https://github.com/mizbanha/filament-media-library) ships one (`MediaLibraryPicker`), and a `FileAttachmentProvider` that stores uploads in the library.
+
 ## Config
 
 The plugin will work without publishing the config, but should you need to change any of the default settings you can publish the config file with the following Artisan command:
@@ -80,6 +93,8 @@ The plugin will work without publishing the config, but should you need to chang
 ```bash
 php artisan vendor:publish --tag="filament-tinyeditor-config"
 ```
+
+Self-hosted TinyMCE uses the `license_key` option `gpl` by default; set `TINYMCE_LICENSE_KEY` (config `license_key`) for a commercial key. `version.licence_key` (`TINY_LICENSE_KEY`) is the separate Tiny Cloud API key.
 
 ### Profiles / Tools
 
